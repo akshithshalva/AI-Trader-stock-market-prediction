@@ -1,0 +1,7 @@
+TARGET_STOCK = "AMZN"
+TEST_RATIO = 0.2
+LSTM_WINDOW = 5
+FUTURE_DAYS = 30
+VAR_CONFIDENCE = 0.95
+
+DATA_PATH = "data/portfolio_data.csv"

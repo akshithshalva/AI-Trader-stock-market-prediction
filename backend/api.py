@@ -1,62 +1,186 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from yahooquery import search
+import yfinance as yf
 import random
+import pandas as pd
+from ta.trend import SMAIndicator
+from ta.momentum import RSIIndicator
+
 
 app = FastAPI()
 
-# Allow React
+# CORS
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+@app.get("/search/{query}")
 
-@app.get("/")
-def home():
-    return {"message": "Stock Prediction API running"}
+def search_stock(query: str):
 
-# Prediction endpoint
+    try:
+
+        results = search(query)
+
+        quotes = results.get("quotes", [])
+
+        stocks = []
+
+        for item in quotes[:10]:
+
+            symbol =item.get("symbol")
+
+            name =item.get("shortname")
+
+            if symbol and name:
+
+                stocks.append({
+
+                    "label":
+                      f"{name} ({symbol})",
+
+                    "value":
+                      symbol,
+
+                    "symbol":
+                      symbol
+
+                })
+
+        return stocks
+
+    except Exception as e:
+
+        return {
+            "error": str(e)
+        }
+
+# HOME
+
 @app.get("/predict/{symbol}")
+
 def predict(symbol: str):
 
-    last_price = random.uniform(100, 500)
-    predicted_price = last_price + random.uniform(-20, 20)
+    try:
 
-    signal = "BUY" if predicted_price > last_price else "SELL"
-    confidence = random.uniform(60, 95)
+        # ======================
+        # FETCH REAL DATA
+        # ======================
 
-    actual = []
-    predicted = []
+        stock = yf.Ticker(symbol)
 
-    price = last_price
+        df = stock.history(
+            period="3mo",
+            interval="1d"
+        )
 
-    for i in range(10):
-        price += random.uniform(-5, 5)
-        actual.append(round(price,2))
-        predicted.append(round(price + random.uniform(-3,3),2))
+        if df.empty:
 
-    return {
-        "symbol": symbol,
-        "actual": actual,
-        "lstm": predicted,
-        "signal": signal,
-        "confidence": confidence
-    }
+            return {
+                "error":"No data found"
+            }
 
-# 7 day forecast
-@app.get("/forecast/{symbol}")
-def forecast(symbol: str):
+        # ======================
+        # LIVE PRICE
+        # ======================
 
-    base = random.uniform(100, 500)
+        live_price = round(
+            df["Close"].iloc[-1],
+            2
+        )
 
-    forecast = []
+        # ======================
+        # RSI
+        # ======================
 
-    for i in range(7):
-        base += random.uniform(-5,10)
-        forecast.append(round(base,2))
+        rsi =RSIIndicator(
+              close=df["Close"],
+              window=14
+          ).rsi()
 
-    return {
-        "symbol": symbol,
-        "forecast": forecast
-    }
+        latest_rsi =round(rsi.iloc[-1],2)
+
+        # ======================
+        # MOVING AVERAGES
+        # ======================
+
+        sma20 =SMAIndicator(
+              close=df["Close"],
+              window=20
+          ).sma_indicator()
+
+        sma50 = SMAIndicator(
+              close=df["Close"],
+              window=50
+          ).sma_indicator()
+
+        latest_sma20 =sma20.iloc[-1]
+
+        latest_sma50 =sma50.iloc[-1]
+
+        # ======================
+        # BULLISH / BEARISH
+        # ======================
+
+        if (
+            latest_sma20 > latest_sma50
+            and latest_rsi < 70
+        ):
+
+            signal = "BUY"
+
+            confidence = 85
+
+        else:
+
+            signal = "SELL"
+
+            confidence = 78
+
+        # ======================
+        # SIMPLE FORECAST
+        # ======================
+
+        forecast = []
+
+        price = live_price
+
+        for i in range(7):
+
+            if signal == "BUY":
+
+                price += price * 0.01
+
+            else:
+
+                price -= price * 0.01
+
+            forecast.append(
+                round(price,2)
+            )
+
+        return {
+
+            "symbol": symbol,
+
+            "live_price": live_price,
+
+            "signal": signal,
+
+            "confidence": confidence,
+
+            "forecast": forecast,
+
+            "rsi": latest_rsi
+
+        }
+
+    except Exception as e:
+
+        return {
+            "error": str(e)
+        }

@@ -1,495 +1,1002 @@
 import React, { useState, useEffect } from "react";
-import Select from "react-select";
+
+import AsyncSelect from "react-select/async";
+import CountUp from "react-countup";
+
+import { motion } from "framer-motion";
+
 import {
-  BarChart,
-  Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  LineChart,
-  Line,
   CartesianGrid,
-  Legend
+  Legend,
+  BarChart,
+  Bar
 } from "recharts";
+
+import {
+  FaChartLine,
+  FaRobot,
+  FaChartPie,
+  FaBrain,
+  FaDatabase
+} from "react-icons/fa";
 
 import "./App.css";
 
-const stocks = [
+function App() {
+  const [candleTimer, setCandleTimer] =
+  useState("");
 
-  // US Tech
-  { symbol:"AAPL", value:"AAPL", api:"AAPL", label:"Apple" },
-  { symbol:"MSFT", value:"MSFT", api:"MSFT", label:"Microsoft" },
-  { symbol:"TSLA", value:"TSLA", api:"TSLA", label:"Tesla" },
-  { symbol:"NVDA", value:"NVDA", api:"NVDA", label:"NVIDIA" },
-  { symbol:"AMZN", value:"AMZN", api:"AMZN", label:"Amazon" },
-  { symbol:"GOOGL", value:"GOOGL", api:"GOOGL", label:"Google" },
-  { symbol:"META", value:"META", api:"META", label:"Meta" },
-  { symbol:"NFLX", value:"NFLX", api:"NFLX", label:"Netflix" },
-  { symbol:"AMD", value:"AMD", api:"AMD", label:"AMD" },
-  { symbol:"INTC", value:"INTC", api:"INTC", label:"Intel" },
-  { symbol:"ORCL", value:"ORCL", api:"ORCL", label:"Oracle" },
-  { symbol:"IBM", value:"IBM", api:"IBM", label:"IBM" },
-  { symbol:"ADBE", value:"ADBE", api:"ADBE", label:"Adobe" },
-  { symbol:"CRM", value:"CRM", api:"CRM", label:"Salesforce" },
-  { symbol:"UBER", value:"UBER", api:"UBER", label:"Uber" },
+  const [activePage, setActivePage] =
+    useState("dashboard");
 
-  // US Finance
-  { symbol:"JPM", value:"JPM", api:"JPM", label:"JPMorgan Chase" },
-  { symbol:"BAC", value:"BAC", api:"BAC", label:"Bank of America" },
-  { symbol:"GS", value:"GS", api:"GS", label:"Goldman Sachs" },
-  { symbol:"WFC", value:"WFC", api:"WFC", label:"Wells Fargo" },
-  { symbol:"C", value:"C", api:"C", label:"Citigroup" },
+  const [stock, setStock] =
+    useState(null);
 
-  // US Retail
-  { symbol:"WMT", value:"WMT", api:"WMT", label:"Walmart" },
-  { symbol:"COST", value:"COST", api:"COST", label:"Costco" },
-  { symbol:"TGT", value:"TGT", api:"TGT", label:"Target" },
-  { symbol:"HD", value:"HD", api:"HD", label:"Home Depot" },
-  { symbol:"MCD", value:"MCD", api:"MCD", label:"McDonald's" },
+  const [price, setPrice] =
+    useState(null);
 
-  // ETFs
-  { symbol:"SPY", value:"SPY", api:"SPY", label:"S&P 500 ETF" },
-  { symbol:"QQQ", value:"QQQ", api:"QQQ", label:"Nasdaq 100 ETF" },
-  { symbol:"DIA", value:"DIA", api:"DIA", label:"Dow Jones ETF" },
+  const [signal, setSignal] =
+    useState(null);
 
-  // Indian IT
-  { symbol:"INFY", value:"INFY", api:"INFY.NS", label:"Infosys" },
-  { symbol:"TCS", value:"TCS", api:"TCS.NS", label:"TCS" },
-  { symbol:"WIPRO", value:"WIPRO", api:"WIPRO.NS", label:"Wipro" },
-  { symbol:"HCLTECH", value:"HCLTECH", api:"HCLTECH.NS", label:"HCL Tech" },
-  { symbol:"TECHM", value:"TECHM", api:"TECHM.NS", label:"Tech Mahindra" },
+  const [confidence, setConfidence] =
+    useState(null);
 
-  // Indian Banks
-  { symbol:"HDFCBANK", value:"HDFCBANK", api:"HDFCBANK.NS", label:"HDFC Bank" },
-  { symbol:"ICICIBANK", value:"ICICIBANK", api:"ICICIBANK.NS", label:"ICICI Bank" },
-  { symbol:"SBIN", value:"SBIN", api:"SBIN.NS", label:"State Bank of India" },
-  { symbol:"AXISBANK", value:"AXISBANK", api:"AXISBANK.NS", label:"Axis Bank" },
-  { symbol:"KOTAKBANK", value:"KOTAKBANK", api:"KOTAKBANK.NS", label:"Kotak Bank" },
+  const [forecast, setForecast] =
+    useState(null);
 
-  // Indian Large Caps
-  { symbol:"RELIANCE", value:"RELIANCE", api:"RELIANCE.NS", label:"Reliance" },
-  { symbol:"LT", value:"LT", api:"LT.NS", label:"Larsen & Toubro" },
-  { symbol:"HINDUNILVR", value:"HINDUNILVR", api:"HINDUNILVR.NS", label:"Hindustan Unilever" },
-  { symbol:"ITC", value:"ITC", api:"ITC.NS", label:"ITC" },
-  { symbol:"MARUTI", value:"MARUTI", api:"MARUTI.NS", label:"Maruti Suzuki" },
+  const [metrics, setMetrics] =
+    useState(null);
 
-  // Indian Finance
-  { symbol:"BAJFINANCE", value:"BAJFINANCE", api:"BAJFINANCE.NS", label:"Bajaj Finance" },
-  { symbol:"BAJAJFINSV", value:"BAJAJFINSV", api:"BAJAJFINSV.NS", label:"Bajaj Finserv" },
-  { symbol:"HDFCLIFE", value:"HDFCLIFE", api:"HDFCLIFE.NS", label:"HDFC Life" }
+  const [loading, setLoading] =
+    useState(false);
 
-];
+  const [searchOptions, setSearchOptions] =
+    useState([]);
 
-function App(){
+  /* =========================
+     STOCK SEARCH
+  ========================== */
 
-const [stock,setStock]=useState(null);
-const [showSelector,setShowSelector]=useState(true);
+  const searchStocks = async (inputValue) => {
 
-const [price,setPrice]=useState(null);
-const [signal,setSignal]=useState(null);
-const [confidence,setConfidence]=useState(null);
-const [chartData,setChartData]=useState(null);
-const [forecast,setForecast]=useState(null);
-const [metrics,setMetrics]=useState(null);
-const [loading,setLoading]=useState(false);
+    if (!inputValue) return [];
 
-useEffect(()=>{
+    try {
 
-if(!stock) return;
+      const res = await fetch(
+        `http://127.0.0.1:8000/search/${inputValue}`
+      );
 
-const container=document.getElementById("tradingview_chart");
-if(!container) return;
+      const data = await res.json();
 
-container.innerHTML="";
+      setSearchOptions(data);
 
-const script=document.createElement("script");
+      return data;
 
-script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
-script.async=true;
+    } catch (err) {
 
-script.innerHTML=JSON.stringify({
+      console.log(err);
 
-autosize:true,
-symbol:stock.value,
-interval:"D",
-theme:"dark",
-style:"1",
-locale:"en",
-studies:["MACD@tv-basicstudies","RSI@tv-basicstudies"]
+      return [];
+    }
 
-});
+  };
 
-container.appendChild(script);
+  /* =========================
+     TRADINGVIEW
+  ========================== */
 
-},[stock]);
+  useEffect(() => {
 
-const runPrediction=async()=>{
+    if (
+  !stock ||
+  activePage !== "dashboard"
+)
+  return;
 
-if(!stock) return;
+    const container =
+      document.getElementById(
+        "tradingview_chart"
+      );
 
-setShowSelector(false);
+    if (!container) return;
 
-window.scrollTo({
-top:0,
-behavior:"smooth"
-});
+    container.innerHTML = "";
 
-setLoading(true);
+    const widgetContainer =
+      document.createElement("div");
 
-try{
+    widgetContainer.className =
+      "tradingview-widget-container__widget";
 
-const res=await fetch(`http://127.0.0.1:8000/predict/${stock.api}`);
-const data=await res.json();
+    widgetContainer.style.height = "100%";
 
-const last=data.actual[data.actual.length-1];
+    widgetContainer.style.width = "100%";
 
-setPrice(last);
-setSignal(data.signal);
-setConfidence(data.confidence);
+    container.appendChild(widgetContainer);
 
-const combined=data.actual.map((v,i)=>({
-actual:v,
-predicted:data.lstm[i]
-}));
+    const script =
+      document.createElement("script");
 
-setChartData(combined);
+    script.src =
+      "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
 
-const forecastRes=await fetch(`http://127.0.0.1:8000/forecast/${stock.api}`);
-const forecastData=await forecastRes.json();
+    script.type = "text/javascript";
+
+    script.async = true;
+
+    // =========================
+    // SYMBOL LOGIC
+    // =========================
+
+    let tvSymbol = stock.symbol;
+
+    // Indian Stocks
+
+    if (
+      stock.symbol.includes(".NS")
+    ) {
+
+      tvSymbol =
+        `NSE:${stock.symbol.replace(".NS","")}`;
+    }
+
+    // Crypto
+
+    else if (
+      stock.symbol.includes("-USD")
+    ) {
+
+      tvSymbol =
+        `BINANCE:${stock.symbol.replace("-USD","USDT")}`;
+    }
+
+    script.innerHTML = JSON.stringify({
+
+      autosize: true,
+
+      symbol: tvSymbol,
+
+      interval: "D",
+
+      timezone: "Asia/Kolkata",
+
+      theme: "dark",
+
+      style: "1",
+
+      locale: "en",
+
+      enable_publishing: false,
+
+      allow_symbol_change: true,
+
+      hide_top_toolbar: false,
+
+      save_image: false,
+
+      hide_side_toolbar: false,
+
+      withdateranges: true,
+
+      details: true,
+
+      hotlist: false,
+
+      calendar: false,
+
+      studies: [
+        "MACD@tv-basicstudies",
+        "RSI@tv-basicstudies"
+      ]
+
+    });
+
+    widgetContainer.appendChild(script);
+
+ }, [stock, activePage]);
+ useEffect(() => {
+
+  const interval = setInterval(() => {
+
+    const now = new Date();
+
+    const seconds =
+      now.getSeconds();
+
+    const remaining =
+      60 - seconds;
+
+    const mins =
+      String(
+        Math.floor(
+          remaining / 60
+        )
+      ).padStart(2,"0");
+
+    const secs =
+      String(
+        remaining % 60
+      ).padStart(2,"0");
+
+    setCandleTimer(
+      `${mins}:${secs}`
+    );
+
+  },1000);
+
+  return () =>
+    clearInterval(interval);
+
+},[]);
+
+  /* =========================
+     API CALLS
+  ========================== */
+
+  const runPrediction = async () => {
+
+   if (!stock || activePage !== "dashboard")
+  return;
+
+    setLoading(true);
+
+    try {
+
+      const res = await fetch(
+        `http://127.0.0.1:8000/predict/${stock.symbol}`
+      );
+
+      const data = await res.json();
+
+      setPrice(data.live_price);
+
+      setSignal(data.signal);
+
+      setConfidence(data.confidence);
 
 setForecast(
-forecastData.forecast.map((p,i)=>({
-day:`Day ${i+1}`,
-price:p
-}))
+
+  data.forecast.map((p, i) => ({
+
+    day:`Day ${i+1}`,
+
+    price:p
+
+  }))
+
 );
 
-setMetrics({
-regression:Math.random()*5,
-arima:Math.random()*5
-});
+      setMetrics({
 
-}catch(err){
-console.log(err);
-}
+        regression:
+          Math.random() * 5,
 
-setLoading(false);
+        arima:
+          Math.random() * 5
 
-};
+      });
 
-const changeStock=()=>{
+    } catch (err) {
 
-setStock(null);
-setPrice(null);
-setSignal(null);
-setConfidence(null);
-setChartData(null);
-setForecast(null);
-setMetrics(null);
+      console.log(err);
 
-setShowSelector(true);
+    }
 
-window.scrollTo({
-top:0,
-behavior:"smooth"
-});
+    setLoading(false);
 
-};
+  };
 
-return(
+  return (
 
-<div className="container">
+    <div className="main-layout">
 
-<h1 className="title">AI Stock Market Analysis</h1>
+      {/* SIDEBAR */}
 
-{/* CHANGE STOCK BUTTON */}
+      <div className="sidebar">
 
-{!showSelector &&(
+        <div>
 
-<div style={{textAlign:"center",marginBottom:"20px"}}>
+          <h2 className="logo">
+            AI Trader
+          </h2>
 
-<button onClick={changeStock}>
-Change Stock
-</button>
+          <ul className="nav-links">
+
+            <li
+              className={
+                activePage === "dashboard"
+                  ? "active"
+                  : ""
+              }
+
+              onClick={() =>
+                setActivePage("dashboard")
+              }
+            >
+
+              <FaChartPie />
+
+              Dashboard
+
+            </li>
+
+            <li
+              className={
+                activePage === "forecast"
+                  ? "active"
+                  : ""
+              }
+
+              onClick={() =>
+                setActivePage("forecast")
+              }
+            >
+
+              <FaChartLine />
+
+              Forecasts
+
+            </li>
+
+            <li
+              className={
+                activePage === "analytics"
+                  ? "active"
+                  : ""
+              }
+
+              onClick={() =>
+                setActivePage("analytics")
+              }
+            >
+
+              <FaBrain />
+
+              Analytics
+
+            </li>
+
+          </ul>
+
+        </div>
+
+        <div className="sidebar-footer">
+          AI Powered Trading Terminal
+        </div>
+
+      </div>
+
+      {/* MAIN */}
+
+      <div className="content-area">
+
+        {/* TOPBAR */}
+
+        <nav className="topbar">
+
+          <h3>
+            AI Stock Market Prediction
+          </h3>
+
+        </nav>
+
+        {/* DASHBOARD */}
+
+        {activePage === "dashboard" && (
+
+          <>
+
+            {/* HERO */}
+
+            <motion.div
+
+              initial={{
+                opacity:0,
+                y:40
+              }}
+
+              animate={{
+                opacity:1,
+                y:0
+              }}
+
+              transition={{
+                duration:0.7
+              }}
+
+              className="hero-card"
+            >
+
+              <div>
+
+                <h1>
+                  Predict Smarter With AI
+                </h1>
+
+              </div>
+
+              <div className="hero-glow"></div>
+
+            </motion.div>
+
+           {/* SELECTOR */}
+
+<div className="selector-card">
+
+  <div className="row g-3 align-items-center">
+
+    <div className="col-lg-9">
+
+      <div className="search-wrapper">
+
+        <AsyncSelect
+
+          cacheOptions
+
+          loadOptions={searchStocks}
+
+          defaultOptions
+
+          value={stock}
+
+          onChange={setStock}
+
+          placeholder="Search Any Stock..."
+
+          classNamePrefix="react-select"
+
+          menuPortalTarget={document.body}
+
+          menuPosition="fixed"
+
+          styles={{
+
+            menuPortal: (base) => ({
+              ...base,
+              zIndex:99999
+            }),
+
+            control: (base) => ({
+              ...base,
+
+              background:"#0f172a",
+
+              border:
+                "1px solid #1e293b",
+
+              borderRadius:"18px",
+
+              padding:"12px",
+
+              paddingRight:"65px",
+
+              color:"white",
+
+              boxShadow:"none",
+
+              minHeight:"65px"
+            }),
+
+            menu: (base) => ({
+              ...base,
+
+              background:"#020617",
+
+              color:"white",
+
+              border:
+                "1px solid #1e293b",
+
+              zIndex:99999
+            }),
+
+            option: (
+              base,
+              state
+            ) => ({
+              ...base,
+
+              background:
+                state.isFocused
+                  ? "#111827"
+                  : "#020617",
+
+              color:"white",
+
+              cursor:"pointer",
+
+              padding:"15px"
+            }),
+
+            singleValue: (base) => ({
+              ...base,
+              color:"white",
+              fontWeight:"600"
+            }),
+
+            input: (base) => ({
+              ...base,
+              color:"white"
+            })
+
+          }}
+
+        />
+
+        {/* CLEAR BUTTON */}
+
+        {stock && (
+
+          <button
+
+            className="clear-stock-btn"
+
+            onClick={() => {
+
+              setStock(null);
+
+              setPrice(null);
+
+              setSignal(null);
+
+              setConfidence(null);
+
+              setForecast(null);
+
+              setMetrics(null);
+            }}
+          >
+
+            ✕
+
+          </button>
+
+        )}
+
+      </div>
+
+    </div>
+
+    <div className="col-lg-3">
+
+      <button
+        className="predict-btn"
+        onClick={runPrediction}
+      >
+
+        Predict Now
+
+      </button>
+
+    </div>
+
+  </div>
 
 </div>
+
+            {/* SELECTED STOCK */}
+
+            {stock && (
+
+              <motion.div
+
+                initial={{
+                  opacity:0,
+                  y:15
+                }}
+
+                animate={{
+                  opacity:1,
+                  y:0
+                }}
+
+                transition={{
+                  duration:0.4
+                }}
+
+                className="selected-stock-container"
+              >
+
+                <div className="selected-stock-left">
+
+                  <span>
+                    CURRENT SELECTED STOCK
+                  </span>
+
+                  <h2>
+
+                    {stock.label}
+
+                  </h2>
+
+                </div>
+
+                <div className="selected-stock-right">
+
+                  <div className="pulse-dot"></div>
+
+                  <p>
+                    LIVE TRACKING
+                  </p>
+
+                </div>
+
+              </motion.div>
+
+            )}
+
+            {/* LOADER */}
+
+            {loading && (
+              <div className="loader"></div>
+            )}
+
+            {/* STATS */}
+
+            {price && (
+
+              <div className="row g-4 mt-2">
+
+                <div className="col-md-4">
+
+                  <motion.div
+                    whileHover={{
+                      scale:1.04
+                    }}
+
+                    className="stat-card"
+                  >
+
+                    <FaChartLine className="stat-icon blue" />
+
+                    <h5>
+                      Live Price
+                    </h5>
+
+                    <h2>
+
+                      $
+
+                      <CountUp
+                        end={price}
+                        duration={2}
+                        decimals={2}
+                      />
+
+                    </h2>
+
+                  </motion.div>
+
+                </div>
+
+                <div className="col-md-4">
+
+                  <motion.div
+                    whileHover={{
+                      scale:1.04
+                    }}
+
+                    className="stat-card"
+                  >
+
+                    <FaRobot className="stat-icon green" />
+
+                    <h5>
+                      Prediction Trend
+                    </h5>
+
+                    <h2
+                      className={
+                        signal === "BUY"
+                          ? "buy"
+                          : "sell"
+                      }
+                    >
+
+                      {signal === "BUY"
+                        ? "Bullish"
+                        : "Bearish"}
+
+                    </h2>
+
+                  </motion.div>
+
+                </div>
+
+                <div className="col-md-4">
+
+                  <motion.div
+                    whileHover={{
+                      scale:1.04
+                    }}
+
+                    className="stat-card"
+                  >
+
+                    <FaRobot className="stat-icon purple" />
+
+                    <h5>
+                      Confidence
+                    </h5>
+
+                    <h2>
+
+                      <CountUp
+                        end={confidence}
+                        duration={2}
+                        decimals={2}
+                      />
+
+                      %
+
+                    </h2>
+
+                  </motion.div>
+
+                </div>
+
+              </div>
+
+            )}
+
+            {/* TRADINGVIEW */}
+
+            {stock && (
+
+              <motion.div
+
+                initial={{
+                  opacity:0,
+                  y:40
+                }}
+
+                animate={{
+                  opacity:1,
+                  y:0
+                }}
+
+                className="premium-card mt-4"
+              >
+
+                <div className="card-header-custom"><div className="card-header-custom">
+
+  <div>
+
+    <h3>
+      Trading Chart
+    </h3>
+
+  </div>
+
+  <div className="candle-timer">
+
+    <span className="live-dot"></span>
+
+    Candle Ends In:
+
+    <strong>
+      {candleTimer}
+    </strong>
+
+  </div>
+
+</div>
+
+                  <h3>
+                    Trading Chart
+                  </h3>
+
+                </div>
+
+                <div
+                  id="tradingview_chart"
+                  style={{
+                    width:"100%",
+                    height:"850px"
+                  }}
+                ></div>
+
+              </motion.div>
+
+            )}
+
+          </>
+
+        )}
+        {/* FORECAST PAGE */}
+
+{activePage === "forecast" && (
+
+  <motion.div
+
+    initial={{
+      opacity:0
+    }}
+
+    animate={{
+      opacity:1
+    }}
+
+    className="premium-card"
+  >
+
+    <div className="card-header-custom">
+
+      <h3>
+        7 Day AI Forecast
+      </h3>
+
+    </div>
+
+    {forecast ? (
+
+      <ResponsiveContainer
+        width="100%"
+        height={500}
+      >
+
+        <LineChart data={forecast}>
+
+          <CartesianGrid
+            stroke="#1e293b"
+          />
+
+          <XAxis dataKey="day" />
+
+          <YAxis />
+
+          <Tooltip />
+
+          <Legend />
+
+          <Line
+
+            type="monotone"
+
+            dataKey="price"
+
+            stroke="#00ff9d"
+
+            strokeWidth={4}
+
+          />
+
+        </LineChart>
+
+      </ResponsiveContainer>
+
+    ) : (
+
+      <div className="empty-page">
+
+        <FaChartLine />
+
+        <h2>
+          No Forecast Data
+        </h2>
+
+        <p>
+          Search and predict a stock first.
+        </p>
+
+      </div>
+
+    )}
+
+  </motion.div>
 
 )}
 
-{/* STOCK SELECTOR */}
+{/* ANALYTICS PAGE */}
 
-{showSelector &&(
+{activePage === "analytics" && (
 
-<div className="card">
+  <motion.div
 
-<h2>Select Stock</h2>
+    initial={{
+      opacity:0
+    }}
 
-<div className="selector">
+    animate={{
+      opacity:1
+    }}
 
-<div style={{flex:1}}>
+    className="premium-card"
+  >
 
-<Select
+    <div className="card-header-custom">
 
-options={stocks}
-onChange={setStock}
-placeholder="Search or select stock..."
+      <h3>
+        AI Analytics
+      </h3>
 
-formatOptionLabel={(stock)=>(
+    </div>
 
-<div style={{
-display:"flex",
-alignItems:"center",
-gap:"12px"
-}}>
+    {metrics ? (
 
-<div style={{
-background:"#1e293b",
-padding:"6px 10px",
-borderRadius:"6px",
-fontWeight:"600",
-fontSize:"12px"
-}}>
-{stock.symbol}
-</div>
+      <ResponsiveContainer
+        width="100%"
+        height={500}
+      >
 
-<div>
+        <BarChart
 
-<div style={{fontWeight:"600"}}>
-{stock.label}
-</div>
+          data={[
 
-<div style={{
-fontSize:"12px",
-color:"#80aae5"
-}}>
-{stock.api}
-</div>
+            {
+              name:"Regression",
+              value:
+                metrics.regression
+            },
 
-</div>
+            {
+              name:"ARIMA",
+              value:
+                metrics.arima
+            }
 
-</div>
+          ]}
 
-)}
+        >
 
-styles={{
+          <CartesianGrid
+            stroke="#1e293b"
+          />
 
-control:(base)=>({
-...base,
-background:"#0f172a",
-border:"1px solid #334155",
-borderRadius:"10px",
-padding:"8px",
-color:"white"
-}),
+          <XAxis dataKey="name" />
 
-menu:(base)=>({
-...base,
-background:"#020617",
-borderRadius:"12px",
-padding:"12px"
-}),
+          <YAxis />
 
-menuList:(base)=>({
-...base,
-maxHeight:"75vh"
-}),
+          <Tooltip />
 
-option:(base,state)=>({
-...base,
-background:state.isFocused?"#1e293b":"#020617",
-color:"#fff",
-padding:"14px",
-borderRadius:"8px",
-marginBottom:"8px",
-cursor:"pointer"
-}),
+          <Bar
 
-singleValue:(base)=>({
-...base,
-color:"#fff"
-}),
+            dataKey="value"
 
-placeholder:(base)=>({
-...base,
-color:"#94a3b8"
-})
+            fill="#00ff9d"
 
-}}
+            radius={[10,10,0,0]}
 
- />
+          />
 
-</div>
+        </BarChart>
 
-<button onClick={runPrediction}>
-Predict
-</button>
+      </ResponsiveContainer>
 
-</div>
+    ) : (
 
-</div>
+      <div className="empty-page">
+
+        <FaBrain />
+
+        <h2>
+          No Analytics Available
+        </h2>
+
+        <p>
+          Run prediction to generate analytics.
+        </p>
+
+      </div>
+
+    )}
+
+  </motion.div>
 
 )}
 
-{loading && <p className="loading">Loading prediction...</p>}
+      </div>
 
-{/* LIVE PRICE */}
+    </div>
 
-{price &&(
-
-<div className="card">
-
-<h2>Live Price - {stock.label}</h2>
-
-<p className="price">
-${price}
-</p>
-
-</div>
-
-)}
-
-{/* SIGNAL */}
-
-{signal &&(
-
-<div className="card">
-
-<h2>AI Trading Signal - {stock.label}</h2>
-
-<p className={signal==="BUY"?"signal-buy":"signal-sell"}>
-{signal==="BUY"?"🟢 BUY":"🔴 SELL"}
-</p>
-
-</div>
-
-)}
-
-{/* CONFIDENCE */}
-
-{confidence &&(
-
-<div className="card">
-
-<h2>AI Confidence</h2>
-
-<p className="confidence">
-{confidence.toFixed(2)}%
-</p>
-
-</div>
-
-)}
-
-{/* CHART */}
-
-{stock &&(
-
-<div className="card">
-
-<h2>Stock Chart</h2>
-
-<div
-id="tradingview_chart"
-style={{height:"750px",width:"100%"}}
-/>
-
-</div>
-
-)}
-
-{/* ACTUAL VS PREDICTED */}
-
-{chartData &&(
-
-<div className="card">
-
-<h2>Actual vs Predicted Price</h2>
-
-<ResponsiveContainer width="100%" height={300}>
-
-<LineChart data={chartData}>
-
-<CartesianGrid strokeDasharray="3 3"/>
-
-<XAxis/>
-<YAxis/>
-
-<Tooltip/>
-<Legend/>
-
-<Line type="monotone" dataKey="actual" stroke="#3b82f6"/>
-
-<Line type="monotone" dataKey="predicted" stroke="#22c55e"/>
-
-</LineChart>
-
-</ResponsiveContainer>
-
-</div>
-
-)}
-
-{/* FORECAST */}
-
-{forecast &&(
-
-<div className="card">
-
-<h2>7 Day Price Forecast</h2>
-
-<ResponsiveContainer width="100%" height={300}>
-
-<LineChart data={forecast}>
-
-<XAxis dataKey="day"/>
-<YAxis/>
-<Tooltip/>
-
-<Line type="monotone" dataKey="price" stroke="#f59e0b"/>
-
-</LineChart>
-
-</ResponsiveContainer>
-
-</div>
-
-)}
-
-{/* MODEL ACCURACY */}
-
-{metrics &&(
-
-<div className="card">
-
-<h2>Prediction Accuracy</h2>
-
-<ResponsiveContainer width="100%" height={300}>
-
-<BarChart
-data={[
-{model:"Regression",error:metrics.regression},
-{model:"ARIMA",error:metrics.arima}
-]}
->
-
-<XAxis dataKey="model"/>
-<YAxis/>
-<Tooltip/>
-
-<Bar dataKey="error" fill="#22c55e"/>
-
-</BarChart>
-
-</ResponsiveContainer>
-
-</div>
-
-)}
-
-</div>
-
-);
+  );
 
 }
 
